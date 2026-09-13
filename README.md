@@ -480,3 +480,7 @@ Potential extensions:
 - [ ] posting enabled
 - [ ] interaction quotas tuned
 - [ ] mod/subreddit policy validated
+
+## Licensing
+
+Licensing scope and preserved third-party permissions are documented in [LICENSING.md](LICENSING.md). The [0xfunboy Non-Commercial License](LICENSE.md) covers eligible original material only.
