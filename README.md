@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=160&section=header&text=client-reddit&fontSize=42&fontColor=fff&animation=fadeIn&fontAlignY=38&desc=Eliza%20OS%20package%20compatibile%20Client%20reddit%20for%20approved%20api%20account&descAlignY=60&descSize=14" width="100%"/>
+<img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=160&section=header&text=client-reddit&fontSize=42&fontColor=fff&animation=fadeIn&fontAlignY=38&desc=Reddit%20posts%20and%20replies%20for%20ElizaOS&descAlignY=60&descSize=14" width="100%"/>
 
 <img src="https://skillicons.dev/icons?i=ts,nodejs&theme=dark" alt="Tech stack"/>
 
@@ -8,15 +8,17 @@
 
 # @elizaos/client-reddit
 
-Production-ready Reddit client for ElizaOS with:
-- autonomous posting loop,
-- autonomous interactions loop,
-- persistent queue/state for idempotency,
-- OAuth2 auth,
-- Reddit-aware rate-limit + backoff behavior,
-- dry-run and read-only safety modes.
+This ElizaOS client posts to configured subreddits and checks Reddit for replies, mentions and comments. OAuth handles authentication. A persistent posting queue and saved interaction history let the client resume after a restart.
 
-This package is designed to mirror the architecture style used by other Eliza clients (`client-twitter`, `client-farcaster`, `client-moltbot`) while adapting to Reddit’s API model.
+## Choose a mode before starting
+
+| Goal | Setting | Effect |
+|---|---|---|
+| Inspect Reddit activity | `REDDIT_READ_ONLY=true` | Blocks writes to Reddit, including posts, comments, votes and marking inbox items as read. |
+| Preview proposed writes | `REDDIT_DRY_RUN=true` with `REDDIT_READ_ONLY=false` | Logs eligible write actions locally. Reads still use the Reddit API. |
+| Publish and respond | Both flags set to `false` | Enabled loops can submit real actions according to OAuth permissions and configured quotas. |
+
+Both flags [default to false](src/environment.ts). Set the desired mode explicitly before enabling the client. The [API adapter](src/base.ts) checks read-only mode first. Local queue and state files can still change in either test mode.
 
 ## Table of Contents
 
@@ -69,13 +71,6 @@ packages/client-reddit/
     templates.ts
     types.ts
     utils.ts
-    plugins/
-      postJSON/
-        postedState.json
-        postQueueState.json
-        deadLetterState.json
-      interactionJSON/
-        interactionState.json
 ```
 
 ### File responsibilities
@@ -205,7 +200,7 @@ Configured by:
 
 ### Queue model
 Persistent queue file:
-- `data/reddit/post-queue.json`
+- `post-queue.json` in the runtime data directory
 
 Queue item shape (simplified):
 ```json
@@ -236,7 +231,7 @@ When backlog is low, post loop can generate content via model template and enque
 
 ### Dead-letter behavior
 On repeated hard failures (`REDDIT_MAX_QUEUE_RETRIES`), item moves to:
-- `data/reddit/dead-letter.json`
+- `dead-letter.json` in the runtime data directory
 
 This prevents infinite poison-message retries.
 
@@ -273,7 +268,8 @@ Optional:
 ## 9) Persistence/state model
 
 ### Runtime state files
-All runtime state lives under runtime data dir (`data/reddit` by default):
+[Directory resolution](src/utils.ts) uses `REDDIT_DATA_DIR` when set. Otherwise the client uses `agent/data/reddit` if `agent/data` exists in the working directory, falling back to `data/reddit`. The [posting loop](src/post.ts) and [interaction loop](src/interactions.ts) maintain four files there.
+
 - `post-queue.json`
 - `dead-letter.json`
 - `posted-state.json`
@@ -338,6 +334,9 @@ Quick start:
 ### Strongly recommended
 - `REDDIT_CLIENT_SECRET`
 - `REDDIT_USER_AGENT`
+
+### Storage
+- `REDDIT_DATA_DIR` overrides the runtime state directory.
 
 ### Feature toggles
 - `REDDIT_ENABLED`
@@ -409,9 +408,9 @@ Log prefixes include `[Reddit]` to keep cross-client logs easy to grep.
 ## 15) Operational playbook
 
 Recommended rollout:
-1. Start with `REDDIT_DRY_RUN=true` and low poll frequencies.
+1. Start with `REDDIT_DRY_RUN=true`, `REDDIT_READ_ONLY=false` and a low polling frequency.
 2. Validate auth + inbox reads + thread scans.
-3. Enable posting to low-risk test subreddit.
+3. Select a test subreddit where you have permission to publish, then disable dry run for the live test.
 4. Set conservative quotas and observe.
 5. Increase cadence only after stable run and mod compliance.
 
